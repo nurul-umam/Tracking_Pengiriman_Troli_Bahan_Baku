@@ -304,7 +304,7 @@
       </div>
 
       <div class="row g-4">
-        <!-- KOLOM KIRI: Form Kirim -->
+        <!-- KOLOM KIRI: Form Kirim (Tab Operator Pengirim Jatake 6) -->
         <div class="col-lg-4" id="leftColumnContainer">
           <div class="card card-custom p-4">
             <div class="d-flex align-items-center justify-content-between mb-3">
@@ -319,11 +319,11 @@
               </div>
             </div>
 
-            <!-- BAR OPERATOR PENGIRIM DI ATAS (1 KALI KETIK) -->
+            <!-- NAMA OPERATOR PENGIRIM DI ATAS (1x KETIK) -->
             <div class="operator-bar-sender">
               <div class="d-flex justify-content-between align-items-center mb-1">
                 <label for="inputOperatorPengirim" class="form-label fw-bold small text-primary mb-0">
-                  <i class="fa-solid fa-user-pen me-1"></i>Operator Pengirim (1x Ketik)
+                  <i class="fa-solid fa-user-pen me-1"></i>Nama Operator Pengirim
                 </label>
                 <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small" onclick="resetSenderOperator()">
                   Ganti
@@ -368,22 +368,23 @@
 
         <!-- KOLOM KANAN: Live Tracking -->
         <div class="col-lg-8" id="rightColumnContainer">
-          <div class="card card-custom p-4 mb-4 border-start border-4 border-success">
+          <!-- KARTU TROLI MASUK: Hanya tampil di Tab Operator Penerimaan Jatake 2 -->
+          <div class="card card-custom p-4 mb-4 border-start border-4 border-success" id="incomingCardContainer">
             <div class="d-flex justify-content-between align-items-center mb-3">
               <div>
                 <h6 class="mb-0 fw-bold text-success">
-                  <i class="fa-solid fa-box-open me-2"></i><span id="incomingTitle">Troli Masuk ke Jatake 6 (Perlu Konfirmasi)</span>
+                  <i class="fa-solid fa-box-open me-2"></i><span id="incomingTitle">Troli Masuk ke Jatake 2 (Perlu Konfirmasi)</span>
                 </h6>
-                <small class="text-muted">Cukup isi nama operator penerima sekali di atas, lalu klik konfirmasi troli yang tiba</small>
+                <small class="text-muted">Cukup isi Nama Operator Penerima sekali di atas, lalu klik konfirmasi troli yang tiba</small>
               </div>
               <span class="badge bg-success rounded-pill fs-6" id="incomingCount">0</span>
             </div>
 
-            <!-- BAR OPERATOR PENERIMA DI ATAS DAFTAR TROLI MASUK (1 KALI KETIK) -->
+            <!-- NAMA OPERATOR PENERIMA DI TAB OPERATOR PENERIMAAN JATAKE 2 (1x KETIK) -->
             <div class="operator-bar-receiver">
               <div class="d-flex justify-content-between align-items-center mb-1">
                 <label for="globalOperatorPenerima" class="form-label fw-bold small text-success mb-0">
-                  <i class="fa-solid fa-user-check me-1"></i>Operator Penerima Aktif (1x Ketik)
+                  <i class="fa-solid fa-user-check me-1"></i>Nama Operator Penerima
                 </label>
                 <button type="button" class="btn btn-link btn-sm p-0 text-success text-decoration-none small" onclick="resetReceiverOperator()">
                   Ganti
@@ -396,6 +397,7 @@
             <div id="incomingList"></div>
           </div>
 
+          <!-- KARTU TROLI SEDANG DIKIRIM -->
           <div class="card card-custom p-4">
             <div class="d-flex justify-content-between align-items-center mb-3">
               <div>
@@ -534,13 +536,8 @@
       if (receiverStatus) {
         receiverStatus.innerHTML = receiverOperatorName
           ? `<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Tersimpan otomatis: ${escapeHtml(receiverOperatorName)}</span>`
-          : `<span class="text-muted">Ketik 1 kali di atas untuk mengisi konfirmasi troli masuk.</span>`;
+          : `<span class="text-muted">Ketik 1 kali di atas untuk konfirmasi troli masuk.</span>`;
       }
-
-      document.querySelectorAll('[id^="opPenerima_"]').forEach(el => {
-        el.value = receiverOperatorName;
-        el.classList.remove('is-invalid');
-      });
     }
 
     function onSenderOperatorInput(val) {
@@ -661,17 +658,23 @@
 
       const leftContainer = document.getElementById('leftColumnContainer');
       const rightContainer = document.getElementById('rightColumnContainer');
+      const incomingCard = document.getElementById('incomingCardContainer');
 
       if (!isJ6) {
+        // Tab Operator Penerimaan Jatake 2
         leftContainer.style.display = 'none';
         rightContainer.className = 'col-lg-12';
+        if (incomingCard) incomingCard.style.display = 'block';
       } else {
+        // Tab Operator Pengirim Jatake 6: sembunyikan kartu troli masuk ke Jatake 6
         leftContainer.style.display = 'block';
         rightContainer.className = 'col-lg-8';
+        if (incomingCard) incomingCard.style.display = 'none';
         document.getElementById('formTitle').innerText = `Kirim Troli dari ${role}`;
         document.getElementById('formSubtitle').innerText = `Tujuan: Gudang ${target}`;
       }
 
+      syncOperatorInputs();
       renderUI();
     }
 
@@ -826,8 +829,7 @@
       }
 
       const globalEl = document.getElementById('globalOperatorPenerima');
-      const cardEl = document.getElementById(`opPenerima_${id}`);
-      const rawName = (globalEl && globalEl.value.trim()) || (cardEl && cardEl.value.trim()) || receiverOperatorName;
+      const rawName = (globalEl && globalEl.value.trim()) || receiverOperatorName;
       const opPenerima = saveOperatorValue(RECEIVER_OP_KEY, rawName);
       receiverOperatorName = opPenerima;
 
@@ -835,15 +837,11 @@
         if (globalEl) {
           globalEl.classList.add('is-invalid');
           globalEl.focus();
-        } else if (cardEl) {
-          cardEl.classList.add('is-invalid');
-          cardEl.focus();
         }
         return;
       }
 
       if (globalEl) globalEl.classList.remove('is-invalid');
-      if (cardEl) cardEl.classList.remove('is-invalid');
 
       try {
         const res = await callApi('confirmReceipt', {
@@ -896,14 +894,12 @@
     }
 
     function buildTruckCard(item, showConfirmBtn) {
-      const safeId = escapeHtml(item.id);
       const jsId = escapeJsAttr(item.id);
       const safePo = escapeHtml(item.noPo);
       const safeAsal = escapeHtml(item.asal);
       const safeTujuan = escapeHtml(item.tujuan);
       const safeWaktu = escapeHtml(item.waktuKirim);
       const safeOp = escapeHtml(item.operatorPengirim);
-      const safeReceiver = escapeHtml(receiverOperatorName);
       const troliText = `${escapeHtml(item.troliKe)} dari ${escapeHtml(item.totalTroli)} troli`;
       const opInfo = item.operatorPengirim
         ? `<span class="badge bg-light text-secondary border ms-2"><i class="fa-solid fa-user me-1 text-primary"></i>Pengirim: ${safeOp}</span>`
@@ -938,19 +934,10 @@
           </div>
 
           ${showConfirmBtn ? `
-            <div class="mt-3 pt-3 border-top bg-white p-2 rounded-3 shadow-sm">
-              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <div style="flex: 1; min-width: 200px;">
-                  <label for="opPenerima_${safeId}" class="form-label fw-semibold small text-success mb-1">
-                    <i class="fa-solid fa-user-check me-1"></i>Nama Operator Penerima:
-                  </label>
-                  <input type="text" id="opPenerima_${safeId}" class="form-control form-control-sm bg-light" value="${safeReceiver}" oninput="onReceiverOperatorInput(this.value)" required>
-                  <div class="invalid-feedback">Nama operator penerima wajib diisi!</div>
-                </div>
-                <button class="btn btn-success btn-sm fw-bold px-4 text-nowrap shadow-sm py-2 align-self-end" onclick="handleConfirm('${jsId}')">
-                  <i class="fa-solid fa-circle-check me-1"></i>Konfirmasi Troli Diterima
-                </button>
-              </div>
+            <div class="mt-3 pt-2 border-top d-flex justify-content-end">
+              <button class="btn btn-success btn-sm fw-bold px-4 text-nowrap shadow-sm py-2" onclick="handleConfirm('${jsId}')">
+                <i class="fa-solid fa-circle-check me-1"></i>Konfirmasi Troli Diterima
+              </button>
             </div>
           ` : ''}
         </div>
