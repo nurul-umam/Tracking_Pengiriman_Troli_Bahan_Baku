@@ -85,6 +85,22 @@
       background: #ffffff;
     }
 
+    .operator-bar-sender {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 16px;
+    }
+
+    .operator-bar-receiver {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
     .transit-track {
       position: relative;
       background: #ffffff;
@@ -303,6 +319,20 @@
               </div>
             </div>
 
+            <!-- BAR OPERATOR PENGIRIM DI ATAS (1 KALI KETIK) -->
+            <div class="operator-bar-sender">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="inputOperatorPengirim" class="form-label fw-bold small text-primary mb-0">
+                  <i class="fa-solid fa-user-pen me-1"></i>Operator Pengirim (1x Ketik)
+                </label>
+                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small" onclick="resetSenderOperator()">
+                  Ganti
+                </button>
+              </div>
+              <input type="text" id="inputOperatorPengirim" class="form-control form-control-sm bg-white" oninput="onSenderOperatorInput(this.value)" required>
+              <div id="senderOperatorStatus" class="form-text small mt-1"></div>
+            </div>
+
             <!-- Tombol Scan Kamera Label -->
             <div class="mb-3">
               <input type="file" id="cameraInput" accept="image/*" capture="environment" class="d-none" onchange="handleImageScan(event)">
@@ -329,11 +359,6 @@
                 </div>
               </div>
 
-              <div class="mb-3">
-                <label class="form-label fw-semibold small">Nama Operator Pengirim</label>
-                <input type="text" id="inputOperatorPengirim" class="form-control" placeholder="Nama Anda..." required>
-              </div>
-
               <button type="submit" id="submitBtn" class="btn btn-primary btn-lg w-100 fw-bold shadow-sm mt-2">
                 <i class="fa-solid fa-truck-fast me-2"></i>Kirim Troli Sekarang
               </button>
@@ -349,10 +374,25 @@
                 <h6 class="mb-0 fw-bold text-success">
                   <i class="fa-solid fa-box-open me-2"></i><span id="incomingTitle">Troli Masuk ke Jatake 6 (Perlu Konfirmasi)</span>
                 </h6>
-                <small class="text-muted">Masukkan nama operator lalu klik konfirmasi jika troli fisik sudah tiba di lokasi Anda</small>
+                <small class="text-muted">Cukup isi nama operator penerima sekali di atas, lalu klik konfirmasi troli yang tiba</small>
               </div>
               <span class="badge bg-success rounded-pill fs-6" id="incomingCount">0</span>
             </div>
+
+            <!-- BAR OPERATOR PENERIMA DI ATAS DAFTAR TROLI MASUK (1 KALI KETIK) -->
+            <div class="operator-bar-receiver">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="globalOperatorPenerima" class="form-label fw-bold small text-success mb-0">
+                  <i class="fa-solid fa-user-check me-1"></i>Operator Penerima Aktif (1x Ketik)
+                </label>
+                <button type="button" class="btn btn-link btn-sm p-0 text-success text-decoration-none small" onclick="resetReceiverOperator()">
+                  Ganti
+                </button>
+              </div>
+              <input type="text" id="globalOperatorPenerima" class="form-control form-control-sm bg-white" oninput="onReceiverOperatorInput(this.value)">
+              <div id="receiverOperatorStatus" class="form-text small mt-1"></div>
+            </div>
+
             <div id="incomingList"></div>
           </div>
 
@@ -419,12 +459,16 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbx3amfObZN5C9f1UMucSXHqO2i3VNmb8nqqU7Ojd4Q3fs_GP3D8KzVl-bcqCP7AYkJ5Ag/exec";
+    const SENDER_OP_KEY = 'troliSenderOperatorName';
+    const RECEIVER_OP_KEY = 'troliReceiverOperatorName';
 
     let currentRole = 'Jatake 6';
     let sessionToken = null;
     let currentUser = null;
     let allShipments = [];
     let tesseractWorker = null;
+    let senderOperatorName = '';
+    let receiverOperatorName = '';
 
     async function callApi(action, payload = {}) {
       const response = await fetch(API_URL, {
@@ -450,7 +494,82 @@
       return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     }
 
+    function loadSavedOperators() {
+      senderOperatorName = (localStorage.getItem(SENDER_OP_KEY) || sessionStorage.getItem(SENDER_OP_KEY) || '').trim();
+      receiverOperatorName = (localStorage.getItem(RECEIVER_OP_KEY) || sessionStorage.getItem(RECEIVER_OP_KEY) || '').trim();
+      syncOperatorInputs();
+    }
+
+    function saveOperatorValue(storageKey, value) {
+      const cleaned = String(value ?? '').trim();
+      if (cleaned) {
+        localStorage.setItem(storageKey, cleaned);
+        sessionStorage.setItem(storageKey, cleaned);
+      } else {
+        localStorage.removeItem(storageKey);
+        sessionStorage.removeItem(storageKey);
+      }
+      return cleaned;
+    }
+
+    function syncOperatorInputs() {
+      const senderInput = document.getElementById('inputOperatorPengirim');
+      const senderStatus = document.getElementById('senderOperatorStatus');
+      if (senderInput) {
+        senderInput.value = senderOperatorName;
+        senderInput.classList.remove('is-invalid');
+      }
+      if (senderStatus) {
+        senderStatus.innerHTML = senderOperatorName
+          ? `<span class="text-primary fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Tersimpan otomatis: ${escapeHtml(senderOperatorName)}</span>`
+          : `<span class="text-muted">Ketik 1 kali, otomatis dipakai untuk kirim troli berikutnya.</span>`;
+      }
+
+      const receiverInput = document.getElementById('globalOperatorPenerima');
+      const receiverStatus = document.getElementById('receiverOperatorStatus');
+      if (receiverInput) {
+        receiverInput.value = receiverOperatorName;
+        receiverInput.classList.remove('is-invalid');
+      }
+      if (receiverStatus) {
+        receiverStatus.innerHTML = receiverOperatorName
+          ? `<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Tersimpan otomatis: ${escapeHtml(receiverOperatorName)}</span>`
+          : `<span class="text-muted">Ketik 1 kali di atas untuk mengisi konfirmasi troli masuk.</span>`;
+      }
+
+      document.querySelectorAll('[id^="opPenerima_"]').forEach(el => {
+        el.value = receiverOperatorName;
+        el.classList.remove('is-invalid');
+      });
+    }
+
+    function onSenderOperatorInput(val) {
+      senderOperatorName = saveOperatorValue(SENDER_OP_KEY, val);
+      syncOperatorInputs();
+    }
+
+    function resetSenderOperator() {
+      senderOperatorName = saveOperatorValue(SENDER_OP_KEY, '');
+      syncOperatorInputs();
+      const el = document.getElementById('inputOperatorPengirim');
+      if (el) el.focus();
+    }
+
+    function onReceiverOperatorInput(val) {
+      receiverOperatorName = saveOperatorValue(RECEIVER_OP_KEY, val);
+      syncOperatorInputs();
+    }
+
+    function resetReceiverOperator() {
+      receiverOperatorName = saveOperatorValue(RECEIVER_OP_KEY, '');
+      syncOperatorInputs();
+      const el = document.getElementById('globalOperatorPenerima');
+      if (el) el.focus();
+    }
+
     window.onload = async () => {
+      loadSavedOperators();
+
       const savedToken = sessionStorage.getItem('troliSessionToken');
       const savedUser = sessionStorage.getItem('troliSessionUser');
       if (savedToken && savedUser) {
@@ -524,6 +643,7 @@
       document.getElementById('loginPage').style.display = 'none';
       const appC = document.getElementById('appContainer');
       appC.style.display = 'flex';
+      loadSavedOperators();
       switchRole(currentRole);
       loadData();
     }
@@ -644,10 +764,22 @@
         return;
       }
 
+      const senderEl = document.getElementById('inputOperatorPengirim');
+      const opPengirim = saveOperatorValue(SENDER_OP_KEY, senderEl ? senderEl.value : senderOperatorName);
+      senderOperatorName = opPengirim;
+
+      if (!opPengirim) {
+        if (senderEl) {
+          senderEl.classList.add('is-invalid');
+          senderEl.focus();
+        }
+        return;
+      }
+      if (senderEl) senderEl.classList.remove('is-invalid');
+
       const processOrder = document.getElementById('inputProcessOrder').value.trim();
       const troliKe = parseInt(document.getElementById('inputTroliKe').value.trim(), 10);
       const totalTroli = parseInt(document.getElementById('inputTotalTroli').value.trim(), 10);
-      const opPengirim = document.getElementById('inputOperatorPengirim').value.trim();
 
       if (isNaN(troliKe) || isNaN(totalTroli) || troliKe < 1 || totalTroli < 1 || troliKe > totalTroli) {
         alert('Periksa kembali nomor troli dan total troli.');
@@ -675,7 +807,10 @@
           alert((res && res.message) || 'Gagal mengirim troli.');
           return;
         }
-        document.getElementById('sendForm').reset();
+        document.getElementById('inputProcessOrder').value = '';
+        document.getElementById('inputTroliKe').value = '';
+        document.getElementById('inputTotalTroli').value = '';
+        syncOperatorInputs();
         loadData();
       } catch (err) {
         submitBtn.disabled = false;
@@ -690,17 +825,25 @@
         return;
       }
 
-      const inputEl = document.getElementById(`opPenerima_${id}`);
-      const opPenerima = inputEl ? inputEl.value.trim() : '';
+      const globalEl = document.getElementById('globalOperatorPenerima');
+      const cardEl = document.getElementById(`opPenerima_${id}`);
+      const rawName = (globalEl && globalEl.value.trim()) || (cardEl && cardEl.value.trim()) || receiverOperatorName;
+      const opPenerima = saveOperatorValue(RECEIVER_OP_KEY, rawName);
+      receiverOperatorName = opPenerima;
 
       if (!opPenerima) {
-        if (inputEl) {
-          inputEl.classList.add('is-invalid');
-          inputEl.focus();
+        if (globalEl) {
+          globalEl.classList.add('is-invalid');
+          globalEl.focus();
+        } else if (cardEl) {
+          cardEl.classList.add('is-invalid');
+          cardEl.focus();
         }
         return;
       }
-      if (inputEl) inputEl.classList.remove('is-invalid');
+
+      if (globalEl) globalEl.classList.remove('is-invalid');
+      if (cardEl) cardEl.classList.remove('is-invalid');
 
       try {
         const res = await callApi('confirmReceipt', {
@@ -760,6 +903,7 @@
       const safeTujuan = escapeHtml(item.tujuan);
       const safeWaktu = escapeHtml(item.waktuKirim);
       const safeOp = escapeHtml(item.operatorPengirim);
+      const safeReceiver = escapeHtml(receiverOperatorName);
       const troliText = `${escapeHtml(item.troliKe)} dari ${escapeHtml(item.totalTroli)} troli`;
       const opInfo = item.operatorPengirim
         ? `<span class="badge bg-light text-secondary border ms-2"><i class="fa-solid fa-user me-1 text-primary"></i>Pengirim: ${safeOp}</span>`
@@ -795,13 +939,15 @@
 
           ${showConfirmBtn ? `
             <div class="mt-3 pt-3 border-top bg-white p-2 rounded-3 shadow-sm">
-              <label class="form-label fw-semibold small text-success mb-1"><i class="fa-solid fa-user-check me-1"></i>Nama Operator Penerima Wajib Diisi:</label>
-              <div class="d-flex flex-wrap align-items-center gap-2">
-                <div style="flex: 1; min-width: 220px;">
-                  <input type="text" id="opPenerima_${safeId}" class="form-control form-control-sm" placeholder="Ketik nama Anda di sini..." oninput="this.classList.remove('is-invalid')" required>
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div style="flex: 1; min-width: 200px;">
+                  <label for="opPenerima_${safeId}" class="form-label fw-semibold small text-success mb-1">
+                    <i class="fa-solid fa-user-check me-1"></i>Nama Operator Penerima:
+                  </label>
+                  <input type="text" id="opPenerima_${safeId}" class="form-control form-control-sm bg-light" value="${safeReceiver}" oninput="onReceiverOperatorInput(this.value)" required>
                   <div class="invalid-feedback">Nama operator penerima wajib diisi!</div>
                 </div>
-                <button class="btn btn-success btn-sm fw-bold px-4 text-nowrap shadow-sm py-2" onclick="handleConfirm('${jsId}')">
+                <button class="btn btn-success btn-sm fw-bold px-4 text-nowrap shadow-sm py-2 align-self-end" onclick="handleConfirm('${jsId}')">
                   <i class="fa-solid fa-circle-check me-1"></i>Konfirmasi Troli Diterima
                 </button>
               </div>
@@ -844,6 +990,8 @@
           ? outgoing.map(item => buildTruckCard(item, false)).join('')
           : `<div class="text-center text-muted py-3 small bg-light rounded-3 border border-dashed">Belum ada pengiriman aktif dari ${escapeHtml(currentRole)}.</div>`;
       }
+
+      syncOperatorInputs();
 
       const filterStatusEl = document.getElementById('filterStatus');
       const filterStatus = filterStatusEl ? filterStatusEl.value : 'ALL';
